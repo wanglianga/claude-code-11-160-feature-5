@@ -17,16 +17,18 @@ from sqlalchemy import select
 from .config import settings
 from .db import SessionLocal
 from .models import User
-from .routers import auth, board, demo, meta, takes
+from .routers import auth, board, credits, demo, meta, screening, takes
 from .seed import init_db, seed_all
 
 app = FastAPI(
     title="片场连续性工作系统 API",
     description=(
         "React+TypeScript 前端对应的 FastAPI 后端。管理虚构剧本场次/剧情状态、镜头计划、"
-        "拍摄日、部门逐项确认、变化传播、有限例外、独立条次与故事顺序衔接回看。"
+        "拍摄日、部门逐项确认、变化传播、有限例外、独立条次与故事顺序衔接回看；"
+        "并提供演职员署名核对（剪辑采用清单×参与记录×本人确认×制片裁定）与"
+        "自足放映对象的正式制备、三点接收与实际放映交付。"
     ),
-    version="1.0.0",
+    version="1.1.0",
 )
 
 app.add_middleware(
@@ -42,6 +44,8 @@ app.include_router(meta.router)
 app.include_router(board.router)
 app.include_router(takes.router)
 app.include_router(demo.router)
+app.include_router(credits.router)
+app.include_router(screening.router)
 
 
 @app.get("/api/health", tags=["meta"])
@@ -52,7 +56,7 @@ def health():
             db.execute(select(1))
     except Exception:  # pragma: no cover
         db_ok = False
-    return {"ok": db_ok, "service": "continuity-system", "version": "1.0.0"}
+    return {"ok": db_ok, "service": "continuity-system", "version": "1.1.0"}
 
 
 @app.on_event("startup")

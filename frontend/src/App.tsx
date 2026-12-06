@@ -9,6 +9,9 @@ import TakesPage from './pages/TakesPage'
 import ExceptionsPage from './pages/ExceptionsPage'
 import ReviewPage from './pages/ReviewPage'
 import SimulationPage from './pages/SimulationPage'
+import CreditsPage from './pages/CreditsPage'
+import ScreeningPage from './pages/ScreeningPage'
+import ScreensPage from './pages/ScreensPage'
 import type { ReactNode } from 'react'
 
 function RequireAuth({ children }: { children: ReactNode }) {
@@ -35,6 +38,9 @@ export default function App() {
         <Route path="/exceptions" element={<ExceptionsPage />} />
         <Route path="/review" element={<ReviewPage />} />
         <Route path="/simulation" element={<SimulationPage />} />
+        <Route path="/credits" element={<CreditsPage />} />
+        <Route path="/screening" element={<ScreeningPage />} />
+        <Route path="/screens" element={<ScreensPage />} />
       </Route>
       <Route path="*" element={<Navigate to="/" replace />} />
     </Routes>

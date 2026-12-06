@@ -59,6 +59,8 @@ export const ROLE_LABEL: Record<string, string> = {
   script: '场记',
   wardrobe: '服装造型',
   props: '道具',
+  producer: '制片',
+  person: '演职员本人',
 }
 
 export const CATEGORY_LABEL: Record<string, string> = {
@@ -89,6 +91,26 @@ export const STATUS_STYLE: Record<string, { label: string; cls: string }> = {
   connected: { label: '可衔接', cls: 'ok' },
   review: { label: '待复核衔接', cls: 'warn' },
   missing: { label: '尚无可用条', cls: 'bad' },
+  // feature 5：署名核对 / 放映交付
+  ok: { label: '证据齐备', cls: 'ok' },
+  no_evidence: { label: '缺证待裁', cls: 'bad' },
+  participation: { label: '参加即保', cls: 'ok' },
+  open: { label: '未决', cls: 'warn' },
+  resolved: { label: '已裁定', cls: 'ok' },
+  draft: { label: '草稿', cls: 'muted' },
+  adopted: { label: '正式采用', cls: 'ok' },
+  superseded: { label: '已被取代', cls: 'muted' },
+  excluded: { label: '已裁定撤下', cls: 'bad' },
+  running: { label: '制备中', cls: 'warn' },
+  done: { label: '已完成', cls: 'ok' },
+  preparing: { label: '制备中', cls: 'warn' },
+  ready: { label: '已就绪', cls: 'ok' },
+  sent: { label: '已投出', cls: 'muted' },
+  received: { label: '已接收未核装', cls: 'warn' },
+  verified: { label: '校验通过', cls: 'ok' },
+  installed: { label: '已核装', cls: 'ok' },
+  rejected: { label: '校验拒绝', cls: 'bad' },
+  playable: { label: '可放状态', cls: 'ok' },
 }
 
 export function statusPill(key: string): { label: string; cls: string } {

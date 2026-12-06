@@ -12,6 +12,9 @@ DEFAULT_DB_PATH = BACKEND_DIR / "data" / "continuity.db"
 def _database_url() -> str:
     url = os.environ.get("DATABASE_URL", "").strip()
     if url:
+        # 确保 sqlite 文件所在目录存在（验证脚本等自定义路径也适用）
+        if url.startswith("sqlite:///"):
+            Path(url[len("sqlite:///"):]).parent.mkdir(parents=True, exist_ok=True)
         return url
     DEFAULT_DB_PATH.parent.mkdir(parents=True, exist_ok=True)
     return f"sqlite:///{DEFAULT_DB_PATH}"

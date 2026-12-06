@@ -2,6 +2,8 @@
 import type {
   Board, Change, DemoAccount, DemoReport, ExceptionInfo, Requirement, ScriptBundle,
   SimulationResult, Take, Todos, UserInfo, ReviewBundle, Day,
+  CreditsOverview, Contribution, NameConfirmation, CreditDispute, EditList, CreditRoll,
+  ScreeningState, PrepJob, DeliveryInfo, PlaybackInfo, PlaybackTrace, CreditsDemoReport,
 } from './types'
 
 const TOKEN_KEY = 'continuity_token'
@@ -125,6 +127,36 @@ export const api = {
   runDemo: () => request<DemoReport>('POST', '/api/demo/run'),
   reset: () => request<{ ok: boolean; message: string }>('POST', '/api/admin/reset'),
   simulation: () => request<SimulationResult>('GET', '/api/simulation/run'),
+
+  // ---------- Feature 5：署名核对 ----------
+  creditsOverview: () => request<CreditsOverview>('GET', '/api/credits/overview'),
+  createContribution: (b: { person_id: number; contract_id: number; take_id: number; start_sec: number; end_sec: number; note?: string }) =>
+    request<Contribution>('POST', '/api/credits/contributions', b),
+  confirmName: (b: { person_id: number; name_text: string; note?: string }) =>
+    request<NameConfirmation>('POST', '/api/credits/names/confirm', b),
+  resolveDispute: (id: number, b: { action: string; note: string }) =>
+    request<CreditDispute>('POST', `/api/credits/disputes/${id}/resolve`, b),
+  approveOrderPlan: (b: { group_orders: Record<string, unknown>[]; seq_updates: Record<string, unknown>[] }) =>
+    request<{ resolved_dispute_ids: number[] }>('POST', '/api/credits/order-plan', b),
+  createEditList: (b: { entries: Record<string, unknown>[]; note?: string }) =>
+    request<EditList>('POST', '/api/edit/lists', b),
+  adoptEditList: (id: number) => request<EditList>('POST', `/api/edit/lists/${id}/adopt`, {}),
+  adoptRoll: (note: string) => request<CreditRoll>('POST', '/api/credits/rolls/adopt', { note }),
+
+  // ---------- Feature 5：放映交付 ----------
+  screeningState: () => request<ScreeningState>('GET', '/api/screening/state'),
+  advanceClock: (minutes: number) =>
+    request<{ minutes: number; completed: { prep_job_id: number; object_id: number; version_no: number }[] }>(
+      'POST', '/api/screening/clock/advance', { minutes }),
+  startPrep: (rollId: number) => request<PrepJob>('POST', '/api/screening/preps', { roll_id: rollId }),
+  deliverObject: (objectId: number, b: { point_ids?: number[]; tamper?: string }) =>
+    request<DeliveryInfo[]>('POST', `/api/screening/objects/${objectId}/deliver`, b),
+  receiveDelivery: (id: number) => request<DeliveryInfo>('POST', `/api/screening/deliveries/${id}/receive`, {}),
+  verifyDelivery: (id: number) => request<DeliveryInfo>('POST', `/api/screening/deliveries/${id}/verify`, {}),
+  installDelivery: (id: number) => request<DeliveryInfo>('POST', `/api/screening/deliveries/${id}/install`, {}),
+  playPoint: (pointId: number) => request<PlaybackInfo>('POST', `/api/screening/points/${pointId}/play`, {}),
+  playbackTrace: (id: number) => request<PlaybackTrace>('GET', `/api/screening/playbacks/${id}/trace`),
+  runCreditsDemo: () => request<CreditsDemoReport>('POST', '/api/demo/credits-run'),
 }
 
 export function selectedDayId(): number | null {

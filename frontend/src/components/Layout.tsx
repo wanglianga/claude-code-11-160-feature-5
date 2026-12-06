@@ -12,6 +12,9 @@ const NAV = [
   { to: '/exceptions', label: '例外审批', icon: '🛟' },
   { to: '/review', label: '故事顺序回看', icon: '🔗' },
   { to: '/simulation', label: '复核协议模拟', icon: '📊' },
+  { to: '/credits', label: '演职员署名核对', icon: '🪪' },
+  { to: '/screening', label: '制备与交付', icon: '📦' },
+  { to: '/screens', label: '放映点', icon: '📽️' },
 ]
 
 export default function Layout() {
@@ -63,8 +66,12 @@ export default function Layout() {
         </nav>
         <div className="sidebar-foot">
           <div className="protocol-tag">
-            <strong>采用协议</strong>
+            <strong>连续性协议</strong>
             <span>状态绑定 · 变化传播复用</span>
+          </div>
+          <div className="protocol-tag">
+            <strong>交付协议</strong>
+            <span>自足放映对象 · 22 页一体</span>
           </div>
         </div>
       </aside>

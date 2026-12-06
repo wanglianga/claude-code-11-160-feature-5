@@ -14,6 +14,9 @@ const SCENARIOS = [
   { icon: '⚔️', title: '两人相反确认', desc: '两名道具对 S04 信封项分别确认符合/不符，状态冲突并阻断开拍，直到重新核对。', to: '/board' },
   { icon: '🛟', title: '例外批准后镜头改场', desc: '导演例外精确到 S02-MAIN-01×S02-R02；镜头改到 S05 后例外自动失效。', to: '/exceptions' },
   { icon: '📊', title: '12 项 × 20 次模拟', desc: '全检 240 项次 vs 绑定复用 20 项次（首 12 + 补 8），含等待与维护口径。', to: '/simulation' },
+  { icon: '🪪', title: '署名核对：贡献 × 采用清单', desc: '参加即保不因未入片删除；实际入片须相交证据；甲乙丙三类来源分别裁决，同名不同人不合并。', to: '/credits' },
+  { icon: '📦', title: '自足制备与 30 分钟更正', desc: '22 页（20 正片 + 2 片尾）一个不可分对象；姓名改一字重新制备整份，22 ≤ 30 逻辑分钟。', to: '/screening' },
+  { icon: '📽️', title: '三个放映点实际放映', desc: '核装一份自足对象从头播到完整片尾；缺片尾拒绝、旧版不冒新署名、观众名字可回查。', to: '/screens' },
 ]
 
 export default function DashboardPage() {

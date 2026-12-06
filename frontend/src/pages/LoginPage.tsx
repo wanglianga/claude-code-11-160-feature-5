@@ -60,20 +60,28 @@ export default function LoginPage() {
         </form>
 
         <div className="login-hint">点击下方演示账号可自动填充（本地多账号，数据保存在本机 SQLite）</div>
-        <div className="account-grid">
-          {accounts.map((a) => (
-            <button
-              type="button"
-              key={a.username}
-              className="account-chip"
-              onClick={() => { setUsername(a.username); setPassword(a.password); setError('') }}
-              title={a.duty}
-            >
-              <strong>{a.display_name} · {a.title}</strong>
-              <span>{a.username} / {a.password}</span>
-            </button>
-          ))}
-        </div>
+        {[
+          { label: '剧组职能账号', filter: (a: DemoAccount) => a.role !== 'person' },
+          { label: '演职员本人账号（本人确认公开姓名）', filter: (a: DemoAccount) => a.role === 'person' },
+        ].map((g) => (
+          <div key={g.label}>
+            <div className="login-hint" style={{ marginTop: 10, fontWeight: 700 }}>{g.label}</div>
+            <div className="account-grid">
+              {accounts.filter(g.filter).map((a) => (
+                <button
+                  type="button"
+                  key={a.username}
+                  className="account-chip"
+                  onClick={() => { setUsername(a.username); setPassword(a.password); setError('') }}
+                  title={a.duty}
+                >
+                  <strong>{a.display_name} · {a.title}</strong>
+                  <span>{a.username} / {a.password}</span>
+                </button>
+              ))}
+            </div>
+          </div>
+        ))}
       </div>
     </div>
   )

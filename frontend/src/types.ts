@@ -1,6 +1,6 @@
 // 与后端 app/serializers.py 对应的前端类型（按实际使用字段定义）
 
-export type Role = 'ad' | 'director' | 'script' | 'wardrobe' | 'props'
+export type Role = 'ad' | 'director' | 'script' | 'wardrobe' | 'props' | 'producer' | 'person'
 
 export interface UserInfo {
   id: number
@@ -8,6 +8,7 @@ export interface UserInfo {
   display_name: string
   role: Role
   dept: string | null
+  person_id: number | null
 }
 
 export interface DemoAccount {
@@ -423,5 +424,345 @@ export interface SimulationResult {
     confirm_event_ratio: number
     wait_reduction_minutes: number
     headline: string
+  }
+}
+
+// =====================================================================
+//  Feature 5：演职员署名核对 与 实际放映交付
+// =====================================================================
+
+export interface PersonInfo {
+  id: number
+  code: string
+  identity_note: string
+  current_name: string | null
+  current_name_confirmation_id: number | null
+}
+
+export interface NameConfirmation {
+  id: number
+  person_id: number
+  name_text: string
+  confirmed_by: number
+  confirmed_by_name: string | null
+  note: string
+  created_at: string
+}
+
+export interface JobGroup {
+  id: number
+  code: string
+  label: string
+  group_order: number
+  approved_by_name: string | null
+}
+
+export interface CreditContract {
+  id: number
+  person_id: number
+  person_code: string | null
+  person_name: string | null
+  job_group_id: number
+  job_group_label: string | null
+  group_order: number
+  job_title: string
+  basis: 'participation' | 'on_screen'
+  contract_no: string
+  clause_text: string
+  seq_in_group: number
+  status: 'active' | 'excluded' | string
+}
+
+export interface Contribution {
+  id: number
+  person_id: number
+  contract_id: number
+  take_id: number
+  take_code: string | null
+  start_sec: number
+  end_sec: number
+  note: string
+  registered_by_name: string | null
+  created_at: string
+}
+
+export interface ContributionEvidence {
+  contribution_id: number
+  take_id: number
+  take_code: string
+  range: [number, number]
+  note: string
+  intersections: { used: [number, number]; intersection: [number, number]; entry_seq: number }[]
+  adopted: boolean
+}
+
+export interface CreditCandidate {
+  contract_id: number
+  person_id: number
+  person_code: string
+  name_text: string | null
+  job_group_id: number
+  job_group_label: string
+  group_order: number
+  job_title: string
+  basis: 'participation' | 'on_screen'
+  seq_in_group: number
+  contract_no: string
+  status: 'ok' | 'no_evidence' | 'participation'
+  evidence: ContributionEvidence[]
+  adopted_evidence_count: number
+}
+
+export interface CreditDispute {
+  id: number
+  kind: 'no_evidence' | 'ordering'
+  person_id: number | null
+  person_name: string | null
+  contract_id: number | null
+  detail: string
+  status: 'open' | 'resolved'
+  resolution_action: string
+  resolution_note: string
+  resolved_by_name: string | null
+  resolved_at: string | null
+  created_at: string
+}
+
+export interface EditEntry {
+  id: number
+  seq: number
+  take_id: number
+  take_code: string | null
+  use_start_sec: number
+  use_end_sec: number
+  label: string
+}
+
+export interface EditList {
+  id: number
+  version: number
+  status: 'draft' | 'adopted' | 'superseded'
+  note: string
+  adopted_by_name: string | null
+  adopted_min: number | null
+  entries: EditEntry[]
+  total_seconds: number
+}
+
+export interface CreditLine {
+  id: number
+  person_id: number
+  person_code: string | null
+  name_text: string
+  job_title: string
+  job_group_label: string | null
+  group_order: number
+  seq_in_group: number
+  basis: string
+  contract_id: number
+  name_confirmation_id: number
+  evidence: {
+    contribution_id: number
+    take_id: number
+    take_code: string
+    range: [number, number]
+    intersections: { used: [number, number]; intersection: [number, number]; entry_seq: number }[]
+  }[]
+  current_name: string | null
+}
+
+export interface CreditRoll {
+  id: number
+  version: number
+  status: 'adopted' | 'superseded'
+  note: string
+  edit_list_id: number
+  edit_list_version: number | null
+  adopted_by_name: string | null
+  adopted_min: number
+  lines: CreditLine[]
+}
+
+export interface CreditsOverview {
+  persons: PersonInfo[]
+  contracts: CreditContract[]
+  contributions: Contribution[]
+  candidates: CreditCandidate[]
+  disputes: CreditDispute[]
+  job_groups: JobGroup[]
+  name_confirmations: NameConfirmation[]
+  edit_lists: EditList[]
+  adopted_edit_list_id: number | null
+  rolls: CreditRoll[]
+  clock_minutes: number
+}
+
+// ---------- 放映交付 ----------
+
+export interface PrepJob {
+  id: number
+  roll_id: number
+  roll_version: number | null
+  edit_list_id: number
+  start_min: number
+  finish_min: number
+  page_count: number
+  status: 'running' | 'done'
+  object_id: number | null
+  object_version: number | null
+}
+
+export interface ObjectPage {
+  page: number
+  kind: 'feature' | 'credits'
+  title: string
+  timeline_window?: [number, number]
+  take_markers?: { take_code: string; use_range: [number, number]; entry_seq: number; label: string }[]
+  lines?: { name_text: string; job_title: string; job_group_id: number; person_id: number; basis: string }[]
+}
+
+export interface ScreeningObjectInfo {
+  id: number
+  version_no: number
+  roll_id: number
+  roll_version: number | null
+  edit_list_id: number
+  edit_list_version: number | null
+  content_hash: string
+  feature_pages: number
+  credits_pages: number
+  status: 'preparing' | 'ready'
+  created_min: number
+  ready_min: number | null
+  pages?: ObjectPage[]
+}
+
+export interface DeliveryInfo {
+  id: number
+  object_id: number
+  object_version: number | null
+  point_id: number
+  point_code: string | null
+  point_name: string | null
+  status: 'sent' | 'received' | 'verified' | 'installed' | 'rejected' | 'superseded'
+  tamper: string
+  verify_log: { check: string; passed: boolean; detail: string }[]
+  reject_reason: string
+  sent_min: number
+  received_min: number | null
+  verified_min: number | null
+  installed_min: number | null
+}
+
+export interface PlaybackInfo {
+  id: number
+  point_id: number
+  point_name: string | null
+  object_id: number
+  object_version: number | null
+  started_min: number
+  pages_played: number[]
+  names_seen: { name_text: string; job_title: string; person_id: number; page: number }[]
+  is_current: boolean
+  created_at: string
+}
+
+export interface ScreeningPointInfo {
+  id: number
+  code: string
+  name: string
+  player_note: string
+  installed_object_id: number | null
+  installed_version: number | null
+  installed_roll_version: number | null
+  installed_is_latest: boolean
+  latest_ready_version: number | null
+  deliveries: DeliveryInfo[]
+  playbacks: PlaybackInfo[]
+}
+
+export interface CorrectionInfo {
+  id: number
+  kind: string
+  person_id: number | null
+  summary: string
+  old_text: string
+  new_text: string
+  ready_min: number
+  deadline_min: number
+  playable_min: number | null
+  status: 'open' | 'playable'
+  used_minutes: number | null
+  within_limit: boolean
+  overdue: boolean
+  roll_id: number | null
+  object_id: number | null
+  created_at: string
+}
+
+export interface ScreeningState {
+  clock_minutes: number
+  protocol: {
+    kind: string
+    label: string
+    feature_pages: number
+    credits_pages: number
+    page_minutes: number
+    prep_total_minutes: number
+    correction_limit_minutes: number
+    player_deployment_minutes: number
+    component_route_deployment_minutes: number
+    notes: string[]
+  }
+  prep_jobs: PrepJob[]
+  objects: ScreeningObjectInfo[]
+  points: ScreeningPointInfo[]
+  corrections: CorrectionInfo[]
+}
+
+export interface PlaybackTrace {
+  playback_id: number
+  object_version: number | null
+  is_current: boolean
+  names: {
+    name_text: string
+    job_title: string
+    page: number
+    person_code: string | null
+    contract: { contract_no: string; basis: string; clause_text: string; seq_in_group: number } | null
+    evidence: CreditLine['evidence']
+    name_confirmation: { id: number; name_text: string; confirmed_by: number; created_at: string } | null
+    edit_list_version: number | null
+    roll_version: number | null
+    object_version: number | null
+  }[]
+}
+
+export interface CreditsDemoReport {
+  title: string
+  day: { id: number; date: string; label: string }
+  all_checkpoints_passed: boolean
+  checkpoints: {
+    beat: string
+    title: string
+    passed: boolean
+    expectation: string
+    actual: string
+    extra: Record<string, unknown>
+  }[]
+  final: {
+    clock_minutes: number
+    edit_list_versions: { version: number; status: string; entries: number }[]
+    roll_versions: { version: number; status: string; lines: number }[]
+    objects: { version_no: number; status: string; ready_min: number | null; pages: number; hash: string }[]
+    corrections: CorrectionInfo[]
+    points: {
+      code: string
+      name: string
+      installed_version: number | null
+      is_latest: boolean
+      deliveries: { id: number; object_id: number; object_version: number | null; status: string; tamper: string }[]
+    }[]
+    name_confirmations: { id: number; person_id: number; name_text: string }[]
   }
 }

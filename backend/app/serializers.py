@@ -1,6 +1,7 @@
 """ORM → 前端字典序列化。"""
 from __future__ import annotations
 
+from sqlalchemy import select
 from sqlalchemy.orm import Session
 
 from . import continuity as cy
@@ -28,6 +29,7 @@ def user_out(u: User) -> dict:
         "display_name": u.display_name,
         "role": u.role,
         "dept": u.dept,
+        "person_id": u.person_id,
     }
 
 
@@ -267,4 +269,289 @@ def take_out(t: Take, db: Session) -> dict:
         "state_label": (db.get(StoryState, shot.state_id).label if shot else None),
         "day_date": day.date if day else None,
         "notes": [note_out(n, db) for n in sorted(t.notes, key=lambda x: x.created_at)],
+    }
+
+
+# =====================================================================
+#  Feature 5：署名核对 / 放映交付 序列化
+# =====================================================================
+
+from .models import (  # noqa: E402
+    Contribution,
+    CreditContract,
+    CreditDispute,
+    CreditLine,
+    CreditRoll,
+    Delivery,
+    EditList,
+    JobGroup,
+    NameConfirmation,
+    Person,
+    Playback,
+    PrepJob,
+    ScreeningObject,
+    ScreeningPoint,
+)
+
+
+def person_out(p: Person, db: Session) -> dict:
+    from . import credits as cr
+
+    nc = cr.current_name_confirmation(db, p.id)
+    return {
+        "id": p.id,
+        "code": p.code,
+        "identity_note": p.identity_note,
+        "current_name": nc.name_text if nc else None,
+        "current_name_confirmation_id": nc.id if nc else None,
+    }
+
+
+def name_confirmation_out(n: NameConfirmation, db: Session) -> dict:
+    u = db.get(User, n.confirmed_by)
+    return {
+        "id": n.id,
+        "person_id": n.person_id,
+        "name_text": n.name_text,
+        "confirmed_by": n.confirmed_by,
+        "confirmed_by_name": u.display_name if u else None,
+        "note": n.note,
+        "created_at": n.created_at.isoformat(),
+    }
+
+
+def job_group_out(g: JobGroup, db: Session) -> dict:
+    approver = db.get(User, g.approved_by) if g.approved_by else None
+    return {
+        "id": g.id,
+        "code": g.code,
+        "label": g.label,
+        "group_order": g.group_order,
+        "approved_by_name": approver.display_name if approver else None,
+    }
+
+
+def contract_out(c: CreditContract, db: Session) -> dict:
+    from . import credits as cr
+
+    person = db.get(Person, c.person_id)
+    group = db.get(JobGroup, c.job_group_id)
+    return {
+        "id": c.id,
+        "person_id": c.person_id,
+        "person_code": person.code if person else None,
+        "person_name": cr.current_name(db, c.person_id),
+        "job_group_id": c.job_group_id,
+        "job_group_label": group.label if group else None,
+        "group_order": group.group_order if group else 0,
+        "job_title": c.job_title,
+        "basis": c.basis,
+        "contract_no": c.contract_no,
+        "clause_text": c.clause_text,
+        "seq_in_group": c.seq_in_group,
+        "status": c.status,
+    }
+
+
+def contribution_out(c: Contribution, db: Session) -> dict:
+    take = db.get(Take, c.take_id)
+    registrar = db.get(User, c.registered_by)
+    return {
+        "id": c.id,
+        "person_id": c.person_id,
+        "contract_id": c.contract_id,
+        "take_id": c.take_id,
+        "take_code": take.code if take else None,
+        "start_sec": c.start_sec,
+        "end_sec": c.end_sec,
+        "note": c.note,
+        "registered_by_name": registrar.display_name if registrar else None,
+        "created_at": c.created_at.isoformat(),
+    }
+
+
+def dispute_out(d: CreditDispute, db: Session) -> dict:
+    from . import credits as cr
+
+    resolver = db.get(User, d.resolved_by) if d.resolved_by else None
+    return {
+        "id": d.id,
+        "kind": d.kind,
+        "person_id": d.person_id,
+        "person_name": cr.current_name(db, d.person_id) if d.person_id else None,
+        "contract_id": d.contract_id,
+        "detail": d.detail,
+        "status": d.status,
+        "resolution_action": d.resolution_action,
+        "resolution_note": d.resolution_note,
+        "resolved_by_name": resolver.display_name if resolver else None,
+        "resolved_at": d.resolved_at.isoformat() if d.resolved_at else None,
+        "created_at": d.created_at.isoformat(),
+    }
+
+
+def edit_list_out(el: EditList, db: Session) -> dict:
+    adopter = db.get(User, el.adopted_by) if el.adopted_by else None
+    return {
+        "id": el.id,
+        "version": el.version,
+        "status": el.status,
+        "note": el.note,
+        "adopted_by_name": adopter.display_name if adopter else None,
+        "adopted_min": el.adopted_min,
+        "entries": [
+            {
+                "id": e.id,
+                "seq": e.seq,
+                "take_id": e.take_id,
+                "take_code": db.get(Take, e.take_id).code if db.get(Take, e.take_id) else None,
+                "use_start_sec": e.use_start_sec,
+                "use_end_sec": e.use_end_sec,
+                "label": e.label,
+            }
+            for e in el.entries
+        ],
+        "total_seconds": sum(e.use_end_sec - e.use_start_sec for e in el.entries),
+    }
+
+
+def credit_line_out(ln: CreditLine, db: Session) -> dict:
+    from . import credits as cr
+
+    group = db.get(JobGroup, ln.job_group_id)
+    return {
+        "id": ln.id,
+        "person_id": ln.person_id,
+        "person_code": (db.get(Person, ln.person_id).code if db.get(Person, ln.person_id) else None),
+        "name_text": ln.name_text,
+        "job_title": ln.job_title,
+        "job_group_label": group.label if group else None,
+        "group_order": ln.group_order,
+        "seq_in_group": ln.seq_in_group,
+        "basis": ln.basis,
+        "contract_id": ln.contract_id,
+        "name_confirmation_id": ln.name_confirmation_id,
+        "evidence": ln.evidence or [],
+        "current_name": cr.current_name(db, ln.person_id),
+    }
+
+
+def roll_out(r: CreditRoll, db: Session) -> dict:
+    adopter = db.get(User, r.adopted_by)
+    el = db.get(EditList, r.edit_list_id)
+    return {
+        "id": r.id,
+        "version": r.version,
+        "status": r.status,
+        "note": r.note,
+        "edit_list_id": r.edit_list_id,
+        "edit_list_version": el.version if el else None,
+        "adopted_by_name": adopter.display_name if adopter else None,
+        "adopted_min": r.adopted_min,
+        "lines": [credit_line_out(ln, db) for ln in r.lines],
+    }
+
+
+def prep_job_out(j: PrepJob, db: Session) -> dict:
+    obj = db.scalar(select(ScreeningObject).where(ScreeningObject.prep_job_id == j.id))
+    roll = db.get(CreditRoll, j.roll_id)
+    return {
+        "id": j.id,
+        "roll_id": j.roll_id,
+        "roll_version": roll.version if roll else None,
+        "edit_list_id": j.edit_list_id,
+        "start_min": j.start_min,
+        "finish_min": j.finish_min,
+        "page_count": j.page_count,
+        "status": j.status,
+        "object_id": obj.id if obj else None,
+        "object_version": obj.version_no if obj else None,
+    }
+
+
+def object_out(o: ScreeningObject, db: Session, with_pages: bool = True) -> dict:
+    roll = db.get(CreditRoll, o.roll_id)
+    el = db.get(EditList, o.edit_list_id)
+    data = {
+        "id": o.id,
+        "version_no": o.version_no,
+        "roll_id": o.roll_id,
+        "roll_version": roll.version if roll else None,
+        "edit_list_id": o.edit_list_id,
+        "edit_list_version": el.version if el else None,
+        "content_hash": o.content_hash,
+        "feature_pages": o.feature_pages,
+        "credits_pages": o.credits_pages,
+        "status": o.status,
+        "created_min": o.created_min,
+        "ready_min": o.ready_min,
+    }
+    if with_pages:
+        data["pages"] = o.pages
+    return data
+
+
+def delivery_out(d: Delivery, db: Session) -> dict:
+    obj = db.get(ScreeningObject, d.object_id)
+    point = db.get(ScreeningPoint, d.point_id)
+    return {
+        "id": d.id,
+        "object_id": d.object_id,
+        "object_version": obj.version_no if obj else None,
+        "point_id": d.point_id,
+        "point_code": point.code if point else None,
+        "point_name": point.name if point else None,
+        "status": d.status,
+        "tamper": d.tamper,
+        "verify_log": d.verify_log or [],
+        "reject_reason": d.reject_reason,
+        "sent_min": d.sent_min,
+        "received_min": d.received_min,
+        "verified_min": d.verified_min,
+        "installed_min": d.installed_min,
+    }
+
+
+def playback_out(p: Playback, db: Session) -> dict:
+    obj = db.get(ScreeningObject, p.object_id)
+    point = db.get(ScreeningPoint, p.point_id)
+    return {
+        "id": p.id,
+        "point_id": p.point_id,
+        "point_name": point.name if point else None,
+        "object_id": p.object_id,
+        "object_version": obj.version_no if obj else None,
+        "started_min": p.started_min,
+        "pages_played": p.pages_played,
+        "names_seen": p.names_seen,
+        "is_current": p.is_current,
+        "created_at": p.created_at.isoformat(),
+    }
+
+
+def point_out(p: ScreeningPoint, db: Session) -> dict:
+    from . import screening as sc
+
+    installed = db.get(ScreeningObject, p.installed_object_id) if p.installed_object_id else None
+    latest = sc.latest_ready_object(db)
+    deliveries = list(db.scalars(
+        select(Delivery).where(Delivery.point_id == p.id).order_by(Delivery.id)
+    ).all())
+    playbacks = list(db.scalars(
+        select(Playback).where(Playback.point_id == p.id).order_by(Playback.id)
+    ).all())
+    return {
+        "id": p.id,
+        "code": p.code,
+        "name": p.name,
+        "player_note": p.player_note,
+        "installed_object_id": p.installed_object_id,
+        "installed_version": installed.version_no if installed else None,
+        "installed_roll_version": (db.get(CreditRoll, installed.roll_id).version
+                                   if installed and db.get(CreditRoll, installed.roll_id) else None),
+        "installed_is_latest": (installed is not None and latest is not None
+                                and installed.version_no == latest.version_no),
+        "latest_ready_version": latest.version_no if latest else None,
+        "deliveries": [delivery_out(d, db) for d in deliveries],
+        "playbacks": [playback_out(pb, db) for pb in playbacks],
     }

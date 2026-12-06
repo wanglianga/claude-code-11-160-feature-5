@@ -45,6 +45,16 @@ def seed_users(db: Session) -> dict[str, User]:
         ("wardrobe", "阿绣", "wardrobe", "服装", "服装造型：衣装与角色造型状态确认"),
         ("props1", "老周", "props", "道具", "道具组长：道具布置与变化登记"),
         ("props2", "小吴", "props", "道具", "道具员：道具布置（可与组长给出相反确认）"),
+        # feature 5：制片（署名/交付裁决）与演职员本人账号（本人确认公开姓名）
+        ("producer", "韩培", "producer", None, "制片：裁定缺证/排序争议、批准工种组排序、正式采用剪辑清单与署名修订、正式制备"),
+        ("shen_yilan", "沈一岚", "person", None, "演职员本人：领衔演员（饰 林岚）"),
+        ("lu_zeming", "陆则明", "person", None, "演职员本人：领衔演员（饰 周远）"),
+        ("zhao_xiaoman", "赵小满", "person", None, "演职员本人：客串演员（饰 阿梅）"),
+        ("a_can", "阿灿", "person", None, "演职员本人：武替（碎杯动作替身）"),
+        ("zhou_shilin", "周仕林", "person", None, "演职员本人：手替 + 道具师（同人两工种）"),
+        ("wang_lei_a", "王磊", "person", None, "演职员本人：灯光师（与场务王磊同名不同人）"),
+        ("wang_lei_b", "王磊", "person", None, "演职员本人：场务（与灯光师王磊同名不同人）"),
+        ("he_jing", "何静", "person", None, "演职员本人：剧本顾问（参加即保条款）"),
     ]
     users: dict[str, User] = {}
     for username, name, role, dept, _desc in specs:
@@ -407,13 +417,133 @@ def init_db() -> None:
     Base.metadata.create_all(bind=engine)
 
 
+# ---------------------------------------------------------------- feature 5 种子
+
+def seed_credits(db: Session) -> None:
+    """署名与放映交付的基础数据：自然人、虚构合同、已批准工种组、初始本人确认、
+    三个既有放映点与逻辑时钟。重置后重跑本函数，并按用户名重链本人账号 → 自然人。"""
+    from .models import (
+        CreditContract,
+        JobGroup,
+        LogicalClock,
+        NameConfirmation,
+        Person,
+        ScreeningPoint,
+    )
+
+    # 工种组（制片批准的排序基准；组内序号在合同上）
+    groups = {
+        "cast": JobGroup(code="cast", label="演员组", group_order=1),
+        "standin": JobGroup(code="standin", label="替身组", group_order=2),
+        "crew": JobGroup(code="crew", label="职员组", group_order=3),
+        "thanks": JobGroup(code="thanks", label="顾问与鸣谢组", group_order=4),
+    }
+    db.add_all(groups.values())
+    db.flush()
+
+    # 自然人（身份与公开姓名分开；公开姓名由本人确认记录给出）
+    persons = {
+        "p-shen": Person(code="p-shen", identity_note="虚构自然人档案 P-001：职业演员，饰林岚。"),
+        "p-lu": Person(code="p-lu", identity_note="虚构自然人档案 P-002：职业演员，饰周远。"),
+        "p-zhao": Person(code="p-zhao", identity_note="虚构自然人档案 P-003：客串演员，饰阿梅。"),
+        "p-acan": Person(code="p-acan", identity_note="虚构自然人档案 P-004：武行替身。"),
+        "p-zhousl": Person(code="p-zhousl", identity_note="虚构自然人档案 P-005：道具师，兼手部特写替身。"),
+        "p-wanglei-a": Person(code="p-wanglei-a", identity_note="虚构自然人档案 P-006：灯光师王磊（与 P-007 同名不同人）。"),
+        "p-wanglei-b": Person(code="p-wanglei-b", identity_note="虚构自然人档案 P-007：场务王磊（与 P-006 同名不同人）。"),
+        "p-hejing": Person(code="p-hejing", identity_note="虚构自然人档案 P-008：剧本顾问。"),
+    }
+    db.add_all(persons.values())
+    db.flush()
+
+    # 虚构合同依据（编号/条款均为虚构）。注意王磊A与王磊B 初始组内序号同为 2 —— 制造排序争议。
+    C = CreditContract
+    contracts = [
+        C(person_id=persons["p-shen"].id, job_group_id=groups["cast"].id,
+          job_title="领衔演员（饰 林岚）", basis="on_screen", contract_no="HT-2026-001",
+          clause_text="虚构合同 HT-2026-001：实际入片署名条款——署名以其实际入片贡献与剪辑采用秒段相交为据。",
+          seq_in_group=1),
+        C(person_id=persons["p-lu"].id, job_group_id=groups["cast"].id,
+          job_title="领衔演员（饰 周远）", basis="on_screen", contract_no="HT-2026-002",
+          clause_text="虚构合同 HT-2026-002：实际入片署名条款（同上）。", seq_in_group=2),
+        C(person_id=persons["p-zhao"].id, job_group_id=groups["cast"].id,
+          job_title="客串演员（饰 阿梅）", basis="on_screen", contract_no="HT-2026-003",
+          clause_text="虚构合同 HT-2026-003：实际入片署名条款（同上）。", seq_in_group=3),
+        C(person_id=persons["p-acan"].id, job_group_id=groups["standin"].id,
+          job_title="武替（碎杯动作替身）", basis="on_screen", contract_no="HT-2026-004",
+          clause_text="虚构合同 HT-2026-004：实际入片署名条款——替身动作入片即列替身组署名。",
+          seq_in_group=1),
+        C(person_id=persons["p-zhousl"].id, job_group_id=groups["standin"].id,
+          job_title="手替（右手持杯特写）", basis="on_screen", contract_no="HT-2026-005",
+          clause_text="虚构合同 HT-2026-005：实际入片署名条款——手部特写入片即列替身组署名。",
+          seq_in_group=2),
+        C(person_id=persons["p-zhousl"].id, job_group_id=groups["crew"].id,
+          job_title="道具师", basis="participation", contract_no="HT-2026-006",
+          clause_text="虚构合同 HT-2026-006：参加即保条款——参加本片即保留职员组署名，不因未入片删除。",
+          seq_in_group=1),
+        C(person_id=persons["p-wanglei-a"].id, job_group_id=groups["crew"].id,
+          job_title="灯光师", basis="participation", contract_no="HT-2026-007",
+          clause_text="虚构合同 HT-2026-007：参加即保条款（同上）。", seq_in_group=2),
+        C(person_id=persons["p-wanglei-b"].id, job_group_id=groups["crew"].id,
+          job_title="场务", basis="participation", contract_no="HT-2026-008",
+          clause_text="虚构合同 HT-2026-008：参加即保条款（同上）。", seq_in_group=2),
+        C(person_id=persons["p-hejing"].id, job_group_id=groups["thanks"].id,
+          job_title="剧本顾问", basis="participation", contract_no="HT-2026-009",
+          clause_text="虚构合同 HT-2026-009：参加即保条款——顾问署名不随剪辑变化。",
+          seq_in_group=1),
+    ]
+    db.add_all(contracts)
+    db.flush()
+
+    # 本人账号 → 自然人 关联（重置后人员 id 变化，按用户名确定性重链）
+    link = {
+        "shen_yilan": "p-shen", "lu_zeming": "p-lu", "zhao_xiaoman": "p-zhao",
+        "a_can": "p-acan", "zhou_shilin": "p-zhousl",
+        "wang_lei_a": "p-wanglei-a", "wang_lei_b": "p-wanglei-b", "he_jing": "p-hejing",
+    }
+    user_by_name = {u.username: u for u in db.scalars(select(User)).all()}
+    person_by_code = {p.code: p for p in persons.values()}
+    for username, pcode in link.items():
+        u = user_by_name.get(username)
+        if u is not None:
+            u.person_id = person_by_code[pcode].id
+    db.flush()
+
+    # 初始本人确认（公开姓名文字只能由本人账号给出；两个王磊是不同自然人）
+    initial_names = {
+        "p-shen": "沈一岚", "p-lu": "陆则明", "p-zhao": "赵小满", "p-acan": "阿灿",
+        "p-zhousl": "周仕林", "p-wanglei-a": "王磊", "p-wanglei-b": "王磊", "p-hejing": "何静",
+    }
+    for username, pcode in link.items():
+        u = user_by_name.get(username)
+        p = person_by_code[pcode]
+        if u is not None:
+            db.add(NameConfirmation(
+                person_id=p.id, name_text=initial_names[pcode],
+                confirmed_by=u.id, note="初始本人确认（种子）",
+            ))
+
+    # 三个既有本地放映点：只直接打开一个自足对象，不识别组件清单
+    for code, name in (("east", "城东影院"), ("west", "西岸放映室"), ("north", "北仓资料馆")):
+        db.add(ScreeningPoint(
+            code=code, name=name,
+            player_note="既有本地放映点：只直接打开一个自足放映对象，不识别组件清单；核装一份即可从头播到完整片尾。",
+        ))
+
+    # 可推进逻辑时钟（制备页耗时与更正时限的唯一计时基准）
+    if db.get(LogicalClock, 1) is None:
+        db.add(LogicalClock(id=1, minutes=0))
+    db.flush()
+
+
 def seed_all(db: Session) -> dict:
     """在已有空库上写入种子（若账号已存在则跳过）。"""
     existing = db.scalar(select(User).where(User.username == "ad"))
     if existing:
         return {"already": True}
     seed_users(db)
-    return seed_script(db)
+    result = seed_script(db)
+    seed_credits(db)
+    return result
 
 
 # 重置时保留账号与登录 token：一键演示/重置后当前登录会话不失效，可继续操作。
@@ -424,10 +554,15 @@ def reset_and_seed(db: Session) -> dict:
     """演示/重置用：清空全部业务表并重新播种剧本与拍摄日；保留账号和登录态。"""
     # 调用方会话可能已加载过旧数据（如鉴权依赖），先清空身份映射
     db.expunge_all()
+    # users.person_id 引用 persons 表（将被重建）：先断开关联，seed_credits 会按用户名重链
+    db.execute(User.__table__.update().values(person_id=None))
+    db.flush()
     # 按外键依赖的逆序删除业务数据（sorted_tables 为父表在前）
     for table in reversed(Base.metadata.sorted_tables):
         if table.name in _PRESERVE_TABLES:
             continue
         db.execute(table.delete())
     db.flush()
-    return seed_script(db)
+    result = seed_script(db)
+    seed_credits(db)
+    return result

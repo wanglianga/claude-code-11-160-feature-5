@@ -8,6 +8,7 @@ from .. import simulation
 from ..db import get_db
 from ..deps import current_user
 from ..demo import run_demo
+from ..demo_credits import run_credits_demo
 from ..models import User
 from ..seed import reset_and_seed
 
@@ -26,6 +27,24 @@ DEMO_ACCOUNTS = [
      "title": "道具组长", "duty": "道具逐项确认与变化登记"},
     {"username": "props2", "password": "123456", "display_name": "小吴", "role": "props",
      "title": "道具员", "duty": "道具确认（演示与组长相反确认/漏报）"},
+    {"username": "producer", "password": "123456", "display_name": "韩培", "role": "producer",
+     "title": "制片", "duty": "裁定缺证/排序争议、批准工种组排序、采用剪辑清单与署名修订、正式制备"},
+    {"username": "shen_yilan", "password": "123456", "display_name": "沈一岚", "role": "person",
+     "title": "演职员本人", "duty": "领衔演员（饰 林岚）；本人确认公开姓名"},
+    {"username": "lu_zeming", "password": "123456", "display_name": "陆则明", "role": "person",
+     "title": "演职员本人", "duty": "领衔演员（饰 周远）；本人确认公开姓名"},
+    {"username": "zhao_xiaoman", "password": "123456", "display_name": "赵小满", "role": "person",
+     "title": "演职员本人", "duty": "客串演员（饰 阿梅）；本人确认公开姓名"},
+    {"username": "a_can", "password": "123456", "display_name": "阿灿", "role": "person",
+     "title": "演职员本人", "duty": "武替（碎杯动作替身）；本人确认公开姓名"},
+    {"username": "zhou_shilin", "password": "123456", "display_name": "周仕林", "role": "person",
+     "title": "演职员本人", "duty": "手替 + 道具师（同人两工种）；本人确认公开姓名"},
+    {"username": "wang_lei_a", "password": "123456", "display_name": "王磊", "role": "person",
+     "title": "演职员本人", "duty": "灯光师（与场务王磊同名不同人）；本人确认公开姓名"},
+    {"username": "wang_lei_b", "password": "123456", "display_name": "王磊", "role": "person",
+     "title": "演职员本人", "duty": "场务（与灯光师王磊同名不同人）；本人确认公开姓名"},
+    {"username": "he_jing", "password": "123456", "display_name": "何静", "role": "person",
+     "title": "演职员本人", "duty": "剧本顾问（参加即保条款）；本人确认公开姓名"},
 ]
 
 
@@ -38,6 +57,12 @@ def demo_accounts():
 def demo_run(db: Session = Depends(get_db), _: User = Depends(current_user)):
     report = run_demo(db)
     return report
+
+
+@router.post("/demo/credits-run")
+def demo_credits_run(db: Session = Depends(get_db), _: User = Depends(current_user)):
+    """署名核对与实际放映交付 一键演示（feature 5）。"""
+    return run_credits_demo(db)
 
 
 @router.post("/admin/reset")
